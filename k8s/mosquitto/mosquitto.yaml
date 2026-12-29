@@ -21,6 +21,10 @@ spec:
       containers:
         - name: mosquitto
           image: eclipse-mosquitto:2.0.22
+          # The paths of a Linux package, not those of the image. Recent versions of
+          # Ubuntu have an AppArmor profile for Mosquitto that also applies inside kind
+          # and does not let it read anywhere else.
+          command: [/usr/sbin/mosquitto, -c, /etc/mosquitto/mosquitto.conf]
           ports: [{ name: mqtt, containerPort: 1883 }]
           readinessProbe:
             tcpSocket: { port: mqtt }
@@ -36,8 +40,8 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: { drop: [ALL] }
           volumeMounts:
-            - { name: config, mountPath: /mosquitto/config, readOnly: true }
-            - { name: data, mountPath: /mosquitto/data }
+            - { name: config, mountPath: /etc/mosquitto/mosquitto.conf, subPath: mosquitto.conf, readOnly: true }
+            - { name: data, mountPath: /var/lib/mosquitto }
       volumes:
         - name: config
           configMap: { name: mosquitto-config }
