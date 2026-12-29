@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mosquitto
+spec:
+  serviceName: mosquitto
+  replicas: 1 # Mosquitto has no clustering: a second one would be a separate broker
+  selector:
+    matchLabels: { app: mosquitto }
+  template:
+    metadata:
+      labels: { app: mosquitto }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1883
+        runAsGroup: 1883
+        fsGroup: 1883
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mosquitto
+          image: eclipse-mosquitto:2.0.22
+          # The paths of a Linux package, not those of the image. Recent versions of
+          # Ubuntu have an AppArmor profile for Mosquitto that also applies inside kind
+          # and does not let it read anywhere else.
+          command: [/usr/sbin/mosquitto, -c, /etc/mosquitto/mosquitto.conf]
+          ports: [{ name: mqtt, containerPort: 1883 }]
+          readinessProbe:
+            tcpSocket: { port: mqtt }
+            periodSeconds: 2
+          livenessProbe:
+            tcpSocket: { port: mqtt }
+            initialDelaySeconds: 10
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /etc/mosquitto/mosquitto.conf, subPath: mosquitto.conf, readOnly: true }
+            - { name: data, mountPath: /var/lib/mosquitto }
+      volumes:
+        - name: config
+          configMap: { name: mosquitto-config }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 256Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mosquitto
+spec:
+  selector: { app: mosquitto }
+  ports: [{ name: mqtt, port: 1883, targetPort: mqtt }]

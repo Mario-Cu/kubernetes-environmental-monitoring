@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -e '.[dev]'
+      - run: ruff format --check .
+      - run: ruff check .
+      - run: mypy
+      - run: python -m pytest
+
+  cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start everything on a new cluster
+        run: make up
+      - name: Switch off each part, lose nothing
+        run: |
+          export KUBECONFIG="$PWD/out/kubeconfig"
+          python3 scripts/outage.py all --before 3 --down 15 --after 5
+      - name: Delete each pod, lose nothing
+        run: |
+          export KUBECONFIG="$PWD/out/kubeconfig"
+          python3 scripts/outage.py all --delete --before 3 --after 5
+      - name: What happened
+        if: failure()
+        run: |
+          export KUBECONFIG="$PWD/out/kubeconfig"
+          kubectl -n environment get pods,pvc,events
+          kubectl -n environment logs deployment/ingestor --tail 50
+          kubectl -n environment logs statefulset/mosquitto --tail 50

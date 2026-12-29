@@ -1,0 +1,32 @@
+# Nothing accepts connections unless it is listed here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-incoming
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mosquitto
+spec:
+  podSelector: { matchLabels: { app: mosquitto } }
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: station } }
+        - podSelector: { matchLabels: { app: ingestor } }
+      ports: [{ port: mqtt }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: influxdb
+spec:
+  podSelector: { matchLabels: { app: influxdb } }
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: ingestor } }
+        - podSelector: { matchLabels: { app: grafana } }
+      ports: [{ port: http }]

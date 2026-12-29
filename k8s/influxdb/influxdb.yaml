@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: influxdb
+spec:
+  serviceName: influxdb
+  replicas: 1
+  selector:
+    matchLabels: { app: influxdb }
+  template:
+    metadata:
+      labels: { app: influxdb }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1500
+        runAsGroup: 1500
+        fsGroup: 1500
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: influxdb
+          image: influxdb:1.8.10
+          env:
+            - { name: INFLUXDB_DB, value: environment }
+            - { name: INFLUXDB_REPORTING_DISABLED, value: "true" }
+            - { name: INFLUXDB_HTTP_LOG_ENABLED, value: "false" }
+            - { name: INFLUXDB_MONITOR_STORE_ENABLED, value: "false" }
+          ports: [{ name: http, containerPort: 8086 }]
+          readinessProbe:
+            httpGet: { path: /ping, port: http }
+            periodSeconds: 2
+          livenessProbe:
+            httpGet: { path: /ping, port: http }
+            initialDelaySeconds: 30
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/influxdb }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: influxdb
+spec:
+  selector: { app: influxdb }
+  ports: [{ name: http, port: 8086, targetPort: http }]

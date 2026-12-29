@@ -1,0 +1,46 @@
+# Simulated weather stations. In a real network these would be devices in the
+# field; here they are pods, and each pod's name is the name of its station.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: station
+spec:
+  serviceName: station
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: { app: station }
+  template:
+    metadata:
+      labels: { app: station }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: station
+          image: envmon:local
+          imagePullPolicy: IfNotPresent
+          command: [python, -m, envmon.station]
+          env:
+            - name: STATION
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - { name: MQTT_HOST, value: mosquitto }
+            - { name: INTERVAL_SECONDS, value: "1" }
+            - { name: DAY_SECONDS, value: "300" } # a simulated day lasts five minutes
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: station
+spec:
+  clusterIP: None # the stations only make outgoing connections
+  selector: { app: station }
