@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingestor
+spec:
+  replicas: 1
+  # The broker keeps one queue per client name. Two ingestors with the same name
+  # would keep disconnecting each other, so the old one stops before the new starts.
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: ingestor }
+  template:
+    metadata:
+      labels: { app: ingestor }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: ingestor
+          image: envmon:local
+          imagePullPolicy: IfNotPresent
+          command: [python, -m, envmon.ingestor]
+          env:
+            - { name: MQTT_HOST, value: mosquitto }
+            - { name: INFLUX_URL, value: "http://influxdb:8086" }
+          ports: [{ name: health, containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /readyz, port: health }
+            periodSeconds: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: health }
+            initialDelaySeconds: 5
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

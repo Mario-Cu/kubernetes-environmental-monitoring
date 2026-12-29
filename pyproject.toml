@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "envmon"
+version = "1.0.0"
+description = "Environmental monitoring on Kubernetes that does not lose readings"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["paho-mqtt==2.1.0"]
+
+[project.optional-dependencies]
+dev = ["mypy==1.18.2", "pytest==8.4.2", "ruff==0.14.5", "PyYAML==6.0.3", "types-PyYAML"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002"]
+
+[tool.mypy]
+strict = true
+files = ["src", "scripts", "tests"]

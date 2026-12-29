@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switch off any part, lose no readings</title>
+<meta name="description" content="Weather stations, a message broker, a database and a dashboard on Kubernetes. Switch off any of them and watch the readings wait until it comes back.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Switch off any part, lose no readings</h1>
+  <p>Three weather stations send a reading every second to a database on Kubernetes. Use the switches to stop any part of the system for half a minute and see where the readings wait.</p>
+</header>
+
+<main>
+  <section class="platform" id="platform" aria-label="Demo">
+    <div class="stage" id="stage">
+      <canvas id="beads" aria-hidden="true"></canvas>
+
+      <ul class="stations" aria-label="Weather stations">
+        <li><span class="name"><i class="dot s0"></i>Station 0</span><span class="tube" id="tube-0"></span></li>
+        <li><span class="name"><i class="dot s1"></i>Station 1</span><span class="tube" id="tube-1"></span></li>
+        <li><span class="name"><i class="dot s2"></i>Station 2</span><span class="tube" id="tube-2"></span></li>
+      </ul>
+
+      <div class="tally">
+        <p class="status" id="status" aria-live="polite">Loading the recording</p>
+        <dl>
+          <div><dt>Taken</dt><dd id="n-taken">0</dd></div>
+          <div><dt>Stored</dt><dd id="n-stored">0</dd></div>
+          <div><dt>Waiting</dt><dd id="n-waiting">0</dd></div>
+          <div><dt>Lost</dt><dd id="n-lost">0</dd></div>
+        </dl>
+      </div>
+
+      <div class="part broker" data-part="mosquitto">
+        <div class="gauge" id="gauge"><b>40</b><b>80</b><b>120</b></div>
+        <h2>Broker</h2><p>Mosquitto</p>
+        <button type="button" role="switch" aria-checked="true" aria-label="Broker"><span></span></button>
+      </div>
+      <div class="part" data-part="ingestor" id="ingestor">
+        <h2>Ingestor</h2><p>Python</p>
+        <button type="button" role="switch" aria-checked="true" aria-label="Ingestor"><span></span></button>
+      </div>
+      <div class="part" data-part="influxdb" id="influxdb">
+        <h2>Database</h2><p>InfluxDB</p>
+        <button type="button" role="switch" aria-checked="true" aria-label="Database"><span></span></button>
+      </div>
+      <div class="part" data-part="grafana" id="grafana">
+        <h2>Dashboard</h2><p>Grafana</p>
+        <button type="button" role="switch" aria-checked="true" aria-label="Dashboard"><span></span></button>
+      </div>
+    </div>
+
+    <figure class="view">
+      <figcaption>Temperature on the dashboard</figcaption>
+      <div class="chart" id="chart">
+        <svg id="plot" role="img" aria-label="Temperature of the three stations over the recording"></svg>
+        <p class="blank" id="blank" hidden>The dashboard is off. Readings are still being stored.</p>
+        <p class="tip" id="tip" hidden></p>
+      </div>
+      <div class="controls">
+        <button type="button" class="play" id="play" aria-label="Play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4v16l13-8z"/><path class="i-pause" d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
+        </button>
+        <input type="range" id="seek" min="0" max="1" step="0.05" value="0" aria-label="Time in the recording">
+      </div>
+    </figure>
+  </section>
+
+  <section class="notes" aria-labelledby="runs-title">
+    <h2 id="runs-title">The four recordings</h2>
+    <p id="source"></p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th scope="col">Switched off</th><th scope="col">Readings taken</th><th scope="col">Arrived late</th><th scope="col">Longest wait</th><th scope="col">Lost</th></tr></thead>
+        <tbody id="runs"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="notes" aria-labelledby="how-title">
+    <h2 id="how-title">Why nothing is lost</h2>
+    <p>Each part keeps a reading until the next one confirms that it has it. The stations keep readings in memory while the broker is away. The broker keeps them on disk while the ingestor is away. The ingestor confirms a reading only after the database has written it, and writing the same reading twice changes nothing.</p>
+    <h2>What this does not show</h2>
+    <p>The weather is made up by a program, and a simulated day lasts five minutes. Everything ran on one machine with one copy of each part, stopped in an orderly way. A power cut, a broken disk or a station that restarts while the broker is away could still lose readings.</p>
+    <p><a href="https://github.com/Mario-Cu/kubernetes-environmental-monitoring">Code and instructions on GitHub</a></p>
+  </section>
+</main>
+<script src="app.js" type="module"></script>
+</body>
+</html>
